@@ -22,7 +22,7 @@ spec:
           http: ""
         type: LoadBalancer
     httpsPort: 443
-    tlsSecretName: domain-secret-b62e30
+    tlsSecretName: domain-secret-1a6d78
     type: istio
   license: ""
   managedRedis: true
