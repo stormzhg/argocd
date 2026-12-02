@@ -10,7 +10,7 @@ spec:
   environmentSize: 64
   environmentType: enterprise
   imagePullSecrets:
-  - docker-registry-secret-3207f1
+  - docker-registry-secret
   imageRegistry: mstrcmcprod.azurecr.io
   imageType: chainguard
   ingressController:
@@ -42,7 +42,7 @@ spec:
     enableSsl: true
     host: 35.245.28.187
     port: 5432
-    secretName: database-secret-ab799d
+    secretName: database-secret
     validateServerCertificate: true
   remoteRedis:
     enableSsl: false
