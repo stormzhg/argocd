@@ -98,6 +98,9 @@ spec:
         consul.hashicorp.com/connect-inject: 'true'
         consul.hashicorp.com/transparent-proxy: 'true'
         consul.hashicorp.com/transparent-proxy-overwrite-probes: 'false'
+        # Consul: nodes talk to each other on the transport port through the headless Service (service-ignore),
+        # so that traffic is plain text; strict mTLS would reset it (only matters with more than one node).
+        consul.hashicorp.com/transparent-proxy-exclude-inbound-ports: "{{ .Values.transportPort }}"
         {{- end }}
     spec:
       {{- $isOpenshift := include "common.compatibility.isOpenshift" . }}
@@ -523,6 +526,12 @@ spec:
             value: "{{ .Values.clusterName }}"
           - name: network.host
             value: "{{ .Values.networkHost }}"
+          {{- if .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+          # Consul: the Envoy sidecar hands inbound traffic to the app on 127.0.0.1, so also listen on
+          # loopback; the published address stays network.host (the pod IP).
+          - name: network.bind_host
+            value: "_local_,$(POD_IP)"
+          {{- end }}
           {{- if .Values.secret.enabled }}
           {{- end }}
           {{- if .Values.esJavaOpts  }}

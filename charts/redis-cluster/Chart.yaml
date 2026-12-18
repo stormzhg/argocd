@@ -1,9 +1,9 @@
 annotations:
   images: |
     - name: redis-cluster
-      image: 385824333536.dkr.ecr.us-east-1.amazonaws.com/redis-cluster:26.10.19
+      image: 385824333536.dkr.ecr.us-east-1.amazonaws.com/redis-cluster:26.11.25
     - name: redis-exporter
-      image: 385824333536.dkr.ecr.us-east-1.amazonaws.com/redis-exporter:26.10.19
+      image: 385824333536.dkr.ecr.us-east-1.amazonaws.com/redis-exporter:26.11.25
   licenses: Apache-2.0
   tanzuCategory: service
 apiVersion: v2
@@ -27,4 +27,4 @@ maintainers:
 name: redis-cluster
 sources:
 - https://github.com/mstr-kiai/mstr-redis-cluster/tree/m2021/production/helm
-version: "26.10"
+version: "26.11"

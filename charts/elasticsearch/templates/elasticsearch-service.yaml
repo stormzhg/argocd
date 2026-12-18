@@ -61,6 +61,29 @@ spec:
   localRequestTimeoutMs: {{ .Values.consul.localRequestTimeoutMs | default 4000000 }}
   protocol: http
   mutualTLSMode: {{ .Values.consul.mutualTLSMode | default "permissive" }}
+---
+# Consul: let meshed clients call Elasticsearch even when no environment exists. Otherwise the only
+# intention is the environment's allow-all one; without it, clients send plain text that strict mTLS resets
+# (the environment cleanup job after the environment is deleted, the validator's connection check).
+# Who may connect is still limited by elasticsearch-networkpolicy.yaml.
+apiVersion: consul.hashicorp.com/v1alpha1
+kind: ServiceIntentions
+metadata:
+{{- if eq .Values.nodeGroup "master" }}
+  name: {{ template "elasticsearch.masterService" . }}
+{{- else }}
+  name: {{ template "elasticsearch.uname" . }}
+{{- end }}
+spec:
+  destination:
+{{- if eq .Values.nodeGroup "master" }}
+    name: {{ template "elasticsearch.masterService" . }}
+{{- else }}
+    name: {{ template "elasticsearch.uname" . }}
+{{- end }}
+  sources:
+    - name: "*"
+      action: allow
 {{- end }}
 ---
 kind: Service

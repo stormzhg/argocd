@@ -1,6 +1,0 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: mstr-template-spec
-data:
-{{ (.Files.Glob "instance_spec/*").AsConfig | indent 2 }}

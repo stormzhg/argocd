@@ -1,0 +1,6 @@
+upgrading: true
+image:
+  tag: "cgr-m2611-.-11.6.1100.00041"
+utilbox:
+  image:
+    tag: "cgr-m2611-.-11.6.1100.00031"

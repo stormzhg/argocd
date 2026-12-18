@@ -82,7 +82,7 @@ image:
   pullSecrets: []
   registry: 385824333536.dkr.ecr.us-east-1.amazonaws.com
   repository: redis-cluster
-  tag: 26.10.19
+  tag: 26.11.25
 istioEnabled: true
 logPersistence:
   enabled: true
@@ -94,7 +94,7 @@ metrics:
   image:
     registry: 385824333536.dkr.ecr.us-east-1.amazonaws.com
     repository: redis-exporter
-    tag: 26.10.19
+    tag: 26.11.25
   podAnnotations:
     prometheus.io/port: '9121'
     prometheus.io/scrape: 'true'

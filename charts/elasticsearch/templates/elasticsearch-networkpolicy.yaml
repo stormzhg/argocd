@@ -18,6 +18,10 @@ spec:
     # For HTTP access
     - ports:
       - port: {{ .Values.httpPort }}
+      {{- if .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+      # Consul: meshed clients reach this pod's Envoy sidecar on port 20000 (mTLS), not on the HTTP port
+      - port: 20000
+      {{- end }}
       from:
         # From authorized Pods (having the correct label)
         - podSelector:
