@@ -1,0 +1,32 @@
+{{- if .Values.customizations.assistantEnabled }}
+# Backend configuration for the assistant; the statefulset file-mounts this
+# ConfigMap at /etc/cmc-agent/config (one file per key, read by name). Seeds fail-closed defaults: CMC_AGENT_DATA_DIR=/data is the
+# SQLite persistence root, and CMC_AUTH_REQUIRED=true makes a missing
+# CMC_API_BEARER_TOKEN yield 503 instead of an unauthenticated API. Keys
+# from a previous install are preserved on upgrade unless overridden by
+# assistant.extraEnv (values always win over in-cluster state).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mstr-cmc-assistant-config
+  labels:
+    app.kubernetes.io/name: cmc-assistant
+    app: cmc-assistant
+data:
+  {{- $configObj := (lookup "v1" "ConfigMap" .Release.Namespace "mstr-cmc-assistant-config") | default dict }}
+  {{- $configData := (get $configObj "data") | default dict }}
+  {{- $defaults := dict "CMC_AGENT_DATA_DIR" "/data" "CMC_AUTH_REQUIRED" "true" }}
+  {{- range $key, $value := $configData }}
+  {{- if and (not (hasKey $defaults $key)) (not (hasKey $.Values.assistant.extraEnv $key)) }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  {{- end }}
+  {{- range $key, $default := $defaults }}
+  {{- if not (hasKey $.Values.assistant.extraEnv $key) }}
+  {{ $key }}: {{ (get $configData $key) | default $default | quote }}
+  {{- end }}
+  {{- end }}
+  {{- range $key, $value := .Values.assistant.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+{{- end }}

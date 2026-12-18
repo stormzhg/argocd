@@ -1,0 +1,92 @@
+{{- if .Values.customizations.metricsEnabled }}
+{{- $watchedNamespaces := list }}
+{{- range $rawNamespace := splitList "," (.Values.global.watchedNamespaces | default "") }}
+{{- $namespace := trim $rawNamespace }}
+{{- if $namespace }}
+{{- $watchedNamespaces = append $watchedNamespaces $namespace }}
+{{- end }}
+{{- end }}
+{{- $watchedNamespaces = uniq $watchedNamespaces }}
+{{- if gt (len $watchedNamespaces) 0 }}
+{{- range $namespace := $watchedNamespaces }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mstr-kube-state-metrics-role
+  namespace: {{ $namespace | quote }}
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/part-of: microstrategy
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mstr-kube-state-metrics-rolebinding
+  namespace: {{ $namespace | quote }}
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/part-of: microstrategy
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mstr-kube-state-metrics-role
+subjects:
+  - kind: ServiceAccount
+    name: mstr-kube-state-metrics-serviceaccount
+    namespace: {{ $.Release.Namespace }}
+---
+{{- end }}
+{{- else }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mstr-kube-state-metrics-clusterrole
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: microstrategy
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mstr-kube-state-metrics-clusterrolebinding
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: microstrategy
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mstr-kube-state-metrics-clusterrole
+subjects:
+  - kind: ServiceAccount
+    name: mstr-kube-state-metrics-serviceaccount
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,97 @@
+{{- if (.Values.oidc).enabled }}
+{{- include "oidc.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mstr-apigateway-deployment
+  labels:
+    app.kubernetes.io/name: apigateway
+    app: apigateway
+spec:
+  # In-memory session: more than one replica would break login.
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: apigateway
+      app: apigateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: apigateway
+        app: apigateway
+        {{- if eq (include "common.isOpenshiftServiceMesh" .) "true" }}
+        sidecar.istio.io/inject: "true"
+        {{- end }}
+      {{- if .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+      annotations:
+        consul.hashicorp.com/connect-inject: 'true'
+        consul.hashicorp.com/transparent-proxy: 'true'
+        consul.hashicorp.com/transparent-proxy-overwrite-probes: 'false'
+      {{- end }}
+    spec:
+      serviceAccountName: mstr-apigateway-service
+      restartPolicy: Always
+      securityContext: {{- .Values.global.podSecurityContext | toYaml | nindent 8 }}
+      {{- if .Values.global.nodeSelector }}
+      nodeSelector: {{- toYaml .Values.global.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.global.tolerations }}
+      tolerations: {{- toYaml .Values.global.tolerations | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: apigateway
+          env:
+            {{- if .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+            - name: SERVICE_MESH_TYPE
+              value: "consul"
+            {{- else if or (.Values.global.istio.enabled) (.Capabilities.APIVersions.Has "networking.istio.io/v1") (.Capabilities.APIVersions.Has "networking.istio.io/v1beta1") }}
+            - name: SERVICE_MESH_TYPE
+              value: "istio"
+            {{- end }}
+            {{- include "gateway.env" . | nindent 12 }}
+            {{- if .Values.global.enableIPv6 }}
+            - name: ENABLE_IPV6
+              value: "true"
+            {{- end }}
+          image: {{ .Values.gateway.image.registry | default .Values.global.image.registry }}/{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag | default .Values.global.image.tag }}
+          imagePullPolicy: {{ .Values.gateway.image.imagePullPolicy | default .Values.global.image.imagePullPolicy }}
+          resources: {{ toYaml (.Values.gateway.resources | default .Values.global.resources) | nindent 12 }}
+          ports:
+            - containerPort: {{ .Values.gateway.port }}
+              name: http
+              protocol: TCP
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /actuator/health/liveness
+              port: {{ .Values.gateway.port }}
+              scheme: HTTP
+            initialDelaySeconds: 40
+            periodSeconds: 60
+            successThreshold: 1
+            timeoutSeconds: 10
+          readinessProbe:
+            failureThreshold: 10
+            httpGet:
+              path: /actuator/health/readiness
+              port: {{ .Values.gateway.port }}
+              scheme: HTTP
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 10
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp-folder
+            {{- include "gateway.volumeMounts" . | nindent 12 }}
+          securityContext: {{- .Values.global.hardenedSecurityContext | toYaml | nindent 12 }}
+      volumes:
+        - name: tmp-folder
+          emptyDir: { }
+        {{- include "gateway.volumes" . | nindent 8 }}
+{{- end }}

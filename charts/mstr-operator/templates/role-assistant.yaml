@@ -1,0 +1,102 @@
+{{- if .Values.customizations.assistantEnabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mstr-cmc-assistant-role
+  labels:
+    app.kubernetes.io/name: cmc-assistant
+    app: cmc-assistant
+rules:
+  - verbs:
+      - get
+      - list
+      - watch
+    apiGroups:
+      - ''
+    resources:
+      - pods
+      - pods/log
+      - services
+      - configmaps
+      - events
+      - namespaces
+      - nodes
+      - persistentvolumeclaims
+  - verbs:
+      - get
+      - list
+      - watch
+    apiGroups:
+      - discovery.k8s.io
+    resources:
+      - endpointslices
+  # Service diagnostics exec into environment pods (per-service log files,
+  # self-diagnosis scripts, health probes). pods/exec is a `create` verb
+  # Kubernetes cannot narrow to commands; the assistant narrows it itself —
+  # it only ever runs the fixed argv declared in its service diagnostics,
+  # never anything caller-supplied.
+  - verbs:
+      - create
+    apiGroups:
+      - ''
+    resources:
+      - pods/exec
+  - verbs:
+      - get
+      - list
+      - watch
+    apiGroups:
+      - apps
+      - batch
+    resources:
+      - deployments
+      - statefulsets
+      - daemonsets
+      - replicasets
+      - jobs
+      - cronjobs
+  - verbs:
+      - get
+      - list
+      - watch
+    apiGroups:
+      - networking.k8s.io
+    resources:
+      - ingresses
+      - networkpolicies
+  {{- if or (.Values.global.istio.enabled) (.Capabilities.APIVersions.Has "networking.istio.io/v1") (.Capabilities.APIVersions.Has "networking.istio.io/v1beta1") }}
+  - verbs:
+      - get
+      - list
+      - watch
+    apiGroups:
+      - networking.istio.io
+    resources:
+      - virtualservices
+      - destinationrules
+  {{- end }}
+  {{- if or (.Values.global.istio.enabled) (.Capabilities.APIVersions.Has "security.istio.io/v1beta1") (.Capabilities.APIVersions.Has "security.istio.io/v1") }}
+  - verbs:
+      - get
+      - list
+      - watch
+    apiGroups:
+      - security.istio.io
+    resources:
+      - peerauthentications
+  {{- end }}
+  - verbs:
+      - get
+      - list
+      - watch
+    apiGroups:
+      - cloud.microstrategy.com
+    resources:
+      - mstrenvironments
+      - mstrenvironmentrecords
+      - mstrbackups
+      - mstrbackuptemplates
+      - mstrrefreshes
+      - mstrsyncs
+      - mstrsynctemplates
+{{- end }}

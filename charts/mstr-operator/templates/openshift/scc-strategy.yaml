@@ -1,0 +1,95 @@
+{{- if and (eq (include "common.isOpenshiftCluster" .) "true") (.Values.openshift.operator.autoCreateSCC) }}
+{{- $diagnose := .Values.apilayer.networkDiagnose }}
+{{- /* Single SCC for every StrategyOne workload (Management Service and environments). Rights
+       needed by optional features are opened here, so other services only need "use" on this SCC.
+       Consul service mesh: consul-k8s injects consul-connect-inject-init into every meshed pod to
+       write its iptables redirect rules. On OpenShift without the Consul CNI plugin it runs as
+       root, privileged, with NET_ADMIN, so this SCC admits it only in that mode. With the CNI
+       plugin (connectInject.cni.enabled: true) it runs non-root and unprivileged, so nothing extra
+       is opened. consul.cniEnabled overrides detection; when unset, the chart looks for the
+       consul-cni DaemonSet in consul.namespace (not found, or no cluster access as in
+       helm template, means init-container mode). Application containers keep their own
+       non-root securityContext. */}}
+{{- $consulMesh := .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+{{- $consulCNI := .Values.consul.cniEnabled }}
+{{- if kindIs "invalid" $consulCNI }}
+{{- $consulCNI = false }}
+{{- range (lookup "apps/v1" "DaemonSet" .Values.consul.namespace "").items | default list }}
+{{- if and (eq (dig "metadata" "labels" "app" "" .) "consul") (eq (dig "metadata" "labels" "component" "" .) "cni") }}
+{{- $consulCNI = true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $consulInitPrivileged := and $consulMesh (not $consulCNI) }}
+{{- $privileged := or $consulInitPrivileged (eq (include "common.networkDiagnose.privilegedEnabled" .) "true") }}
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: {{ .Values.openshift.operator.SCCName | default "mstr-operator-scc" }}
+allowHostIPC: false
+# Network diagnosis runs its carriers under this one SCC instead of creating one of its own, so the
+# permissions its optional views need are opened here exactly when those views are planned: each
+# switch follows the capability switch unless the operator narrowed it, and a narrowed view is never
+# planned, so nothing here has to stay shut for it.
+allowHostNetwork: {{ include "common.networkDiagnose.hostNetworkEnabled" . }}
+allowHostPorts: false
+allowPrivilegeEscalation: {{ $privileged }}
+allowHostPID: false
+allowPrivilegedContainer: {{ $privileged }}
+allowHostDirVolumePlugin: false
+allowedUnsafeSysctls: null
+allowedCapabilities:
+  - CHOWN
+  - NET_ADMIN
+  - CAP_CHOWN
+  - NET_BIND_SERVICE
+  {{- if $diagnose.enabled }}
+  # The privileged carrier asks for NET_RAW itself, and an installation that keeps raw-packet checks
+  # available needs it here: the ICMP probe no longer declares it, so an ordinary carrier is never
+  # admitted with it, but the privileged view adds it explicitly and admission refuses that carrier
+  # without this capability.
+  - NET_RAW
+  {{- end }}
+defaultAddCapabilities: null
+requiredDropCapabilities:
+  - ALL
+priority: 100
+readOnlyRootFilesystem: false
+fsGroup:
+  ranges:
+    - max: 1000
+      min: 1000
+  type: MustRunAs
+{{- if or .Values.global.volumePermissions.enabled $consulInitPrivileged }}
+runAsUser:
+  type: RunAsAny
+{{- else }}
+runAsUser:
+  type: MustRunAsNonRoot
+{{- end }}
+{{- if .Values.openshift.operator.useSELinuxOptionTypeSPCT }}
+seLinuxContext:
+  type: RunAsAny
+{{- else }}
+seLinuxContext:
+  type: MustRunAs
+{{- end }}
+seccompProfiles:
+  - runtime/default
+supplementalGroups:
+  ranges:
+    - max: 1000
+      min: 999
+    - max: 1337
+      min: 1337
+  type: MustRunAs
+users: []
+groups: []
+volumes:
+  - configMap
+  - secret
+  - emptyDir
+  - persistentVolumeClaim
+  - projected
+  - downwardAPI
+{{- end }}

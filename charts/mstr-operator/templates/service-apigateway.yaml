@@ -1,0 +1,33 @@
+{{- if (.Values.oidc).enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: mstr-apigateway-service
+  labels:
+    app.kubernetes.io/name: apigateway
+    service: apigateway
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: apigateway
+    app: apigateway
+  ports:
+  - name: http
+    port: {{ .Values.gateway.port }}
+    protocol: TCP
+    targetPort: {{ .Values.gateway.port }}
+{{- if .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+---
+apiVersion: consul.hashicorp.com/v1alpha1
+kind: ServiceDefaults
+metadata:
+  name: mstr-apigateway-service
+  labels:
+    app.kubernetes.io/name: apigateway
+    service: apigateway
+spec:
+  localRequestTimeoutMs: {{ .Values.consul.localRequestTimeoutMs | default 4000000 }}
+  protocol: http
+  mutualTLSMode: {{ .Values.consul.mutualTLSMode | default "permissive" }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,279 @@
+apilayer:
+  connection:
+    execTimeout: '3600000'
+  container:
+    ports:
+      http: 8080
+      https: 8443
+  enabled: true
+  image:
+    imagePullPolicy: null
+    registry: null
+    tag: null
+  jwt:
+    expirationMs: '3600000'
+    refreshExpirationMs: '86400000'
+  networkDiagnose:
+    enabled: false
+    extraEnv: {}
+    hostNetworkEnabled: null
+    privilegedEnabled: null
+    serviceAccountName: mstr-network-diagnose-sa
+  service:
+    ports:
+      http: 8080
+      https: 443
+    type: ClusterIP
+  shutdown:
+    gracefulShutdownTimeoutMs: '100000'
+  tlsCert:
+    sslKeyStoreSecretName: mstr-api-layer-tls
+    useCustom: false
+assistant:
+  apiTokenSecret:
+    key: apiToken
+    name: mstr-cmc-assistant-auth
+  connectTimeoutMs: 2000
+  extraEnv: {}
+  host: mstr-cmc-assistant-service
+  image:
+    imagePullPolicy: null
+    registry: null
+    repository: mstr-cmc-ai-assistant
+    tag: 26.11.18
+  maxConcurrentRequests: 32
+  modelSecrets:
+    name: mstr-cmc-assistant-model-secrets
+  port: 8080
+  readinessTimeoutMs: 3000
+  requestTimeoutMs: 120000
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 3Gi
+    requests:
+      cpu: 500m
+      memory: 1Gi
+  scheme: http
+authz:
+  bootstrapAdmins: ''
+  db:
+    external:
+      caCertificate: false
+      database: cmc_authz
+      host: ''
+      port: 5432
+      secretName: mstr-cmc-authz-db
+      sslMode: verify-full
+    managed:
+      backup: {}
+      clusterName: mstr-cmc-authz-pg
+      cnpgOperatorNamespace: mstr-cloudnative-pg-operator
+      database: cmc_authz
+      image:
+        registry: null
+        repository: cnpg-postgres
+        tag: null
+      instances: 2
+      podAntiAffinityType: preferred
+      resources:
+        limits:
+          cpu: '1'
+          memory: 1Gi
+        requests:
+          cpu: 250m
+          memory: 512Mi
+      storageClassName: null
+      storageSize: 5Gi
+    mode: external
+  mode: ENFORCE
+  token:
+    secretName: ''
+azureServiceMesh:
+  enabled: false
+consul:
+  cniEnabled: null
+  localRequestTimeoutMs: 4000000
+  mutualTLSMode: permissive
+  namespace: consul
+customizations:
+  assistantEnabled: false
+  dbPrecheckEnabled: true
+  enableWebhookNetworkPolicy: false
+  metricsEnabled: false
+  nodeLocalStorageDisabled: false
+gateway:
+  image:
+    imagePullPolicy: null
+    registry: null
+    repository: mstr-orchestrator/apigateway
+    tag: null
+  port: 7070
+  resources: {}
+global:
+  certificate:
+    duration: 17520h
+    issuerKind: Issuer
+    issuerName: mstr-operator-issuer
+    useCustomIssuer: false
+  enableIPv6: false
+  enableStrictMTLS: false
+  hardenedSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+      - ALL
+    seccompProfile:
+      type: RuntimeDefault
+  image:
+    imagePullPolicy: Always
+    registry: ''
+    tag: 26.11.161
+  imagePullSecrets: []
+  istio:
+    enabled: false
+  mstrUtilboxTag: cgr-m2611-.-11.6.1100.00031
+  nodeSelector: {}
+  openshift:
+    enabled: false
+  openshiftServiceMesh:
+    enabled: false
+  podSecurityContext:
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    runAsGroup: 1000
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+    supplementalGroups:
+    - 1000
+    - 999
+    - 1337
+  resources:
+    limits:
+      cpu: 500m
+      memory: 3Gi
+    requests:
+      cpu: 100m
+      memory: 1Gi
+  rootUserHardenedSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      add:
+      - CHOWN
+      drop:
+      - ALL
+    runAsUser: 0
+    seccompProfile:
+      type: RuntimeDefault
+  storageClassName: null
+  tolerations: []
+  version: '26.11'
+  volumeName: null
+  volumePermissions:
+    enabled: true
+  watchedNamespaces: null
+metrics:
+  image:
+    imagePullPolicy: null
+    registry: null
+    repository: null
+    tag: 2.20.0
+  networkPolicy:
+    namespaceSelector: {}
+    podSelector: {}
+  resources:
+    limits:
+      cpu: 100m
+      memory: 128Mi
+    requests:
+      cpu: 10m
+      memory: 64Mi
+mstrCustomer:
+  profile: null
+nodeConfigure:
+  enabled: true
+  kernelCorePattern: /opt/mstr/cores/core.%p.%e.%t
+  kernelSem: 250 1024000 250 4096
+  kernelShmmni: '8192'
+  maxUserInstances: '1500'
+  memlock: '8192'
+  nodeSelector: {}
+  nofile: '1048576'
+  sigpending: '1000000'
+  vmMaxMapCount: '5242880'
+oidc:
+  clientId: ''
+  connect: true
+  enabled: false
+  issuerUri: ''
+  publicUrl: ''
+  secretName: mstr-cmc-oidc
+openshift:
+  nodeConfigure:
+    SCCName: null
+    autoCreateRole: true
+    autoCreateSCC: true
+    roleName: null
+  operator:
+    SCCName: null
+    autoCreateClusterRole: true
+    autoCreateSCC: true
+    clusterRoleName: null
+    useSELinuxOptionTypeSPCT: false
+openshiftServiceMesh3:
+  enabled: false
+operator:
+  image:
+    imagePullPolicy: null
+    registry: null
+    tag: null
+  port: 7443
+telemetry:
+  enabled: true
+  image:
+    imagePullPolicy: null
+    registry: null
+    tag: '26.11'
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1536Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+  schedule: null
+  serverUrl: https://cmc-portal.microstrategy.com
+validator:
+  enabled: true
+  image:
+    registry: null
+    tag: 26.11.25
+  logs:
+    config:
+      compress: true
+      maxAge: 30
+      maxBackups: 5
+      maxSize: 100
+    level: info
+  replicas: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 3Gi
+    requests:
+      cpu: 100m
+      memory: 1Gi
+weblayer:
+  connection:
+    request:
+      timeout: '600000'
+  enabled: true
+  httpPort: 8088
+  image:
+    imagePullPolicy: null
+    registry: null
+    tag: null
+  port: 8443
+  serviceType: ClusterIP
+  trustedProxies: 0

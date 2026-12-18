@@ -1,0 +1,153 @@
+{{- if .Values.customizations.assistantEnabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mstr-cmc-assistant-statefulset
+  labels:
+    app.kubernetes.io/name: cmc-assistant
+    app: cmc-assistant
+spec:
+  serviceName: mstr-cmc-assistant-service
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cmc-assistant
+      app: cmc-assistant
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cmc-assistant
+        app: cmc-assistant
+        {{- if eq (include "common.isOpenshiftServiceMesh" .) "true" }}
+        sidecar.istio.io/inject: "true"
+        maistra.io/expose-route: "true"
+        {{- end }}
+      {{- if .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+      annotations:
+        consul.hashicorp.com/connect-inject: 'true'
+        consul.hashicorp.com/transparent-proxy: 'true'
+        consul.hashicorp.com/transparent-proxy-overwrite-probes: 'false'
+      {{- end }}
+    spec:
+      serviceAccountName: mstr-cmc-assistant
+      restartPolicy: Always
+      securityContext: {{- .Values.global.podSecurityContext | toYaml | nindent 8 }}
+      {{- if .Values.global.nodeSelector }}
+      nodeSelector: {{- toYaml .Values.global.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.global.tolerations }}
+      tolerations: {{- toYaml .Values.global.tolerations | nindent 8 }}
+      {{- end }}
+      initContainers:
+      {{- if .Values.global.volumePermissions.enabled }}
+        {{- include "common.volumePermissions" . | nindent 8 }}
+      {{- end }}
+        - name: file-initializer
+          env:
+            - name: CLUSTER_NAME
+              valueFrom:
+                configMapKeyRef:
+                  key: name
+                  name: mstr-operator-config
+          image: {{ .Values.assistant.image.registry | default .Values.global.image.registry }}/{{ .Values.assistant.image.repository }}:{{ .Values.assistant.image.tag | default .Values.global.image.tag }}
+          imagePullPolicy: {{ .Values.assistant.image.imagePullPolicy | default .Values.global.image.imagePullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - mkdir -p /tmp/assistant/data;
+          {{- include "common.initContainerResources" . | nindent 10 }}
+          volumeMounts:
+            - mountPath: /tmp
+              name: operator-volume
+              subPathExpr: $(CLUSTER_NAME)
+          securityContext: {{- .Values.global.hardenedSecurityContext | toYaml | nindent 12 }}
+      containers:
+        - name: cmc-assistant
+          env:
+            {{- if .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+            - name: SERVICE_MESH_TYPE
+              value: "consul"
+            {{- else if or (.Values.global.istio.enabled) (.Capabilities.APIVersions.Has "networking.istio.io/v1") (.Capabilities.APIVersions.Has "networking.istio.io/v1beta1") }}
+            - name: SERVICE_MESH_TYPE
+              value: "istio"
+            {{- end }}
+            - name: CLUSTER_NAME
+              valueFrom:
+                configMapKeyRef:
+                  key: name
+                  name: mstr-operator-config
+          # Configuration and secrets arrive as files, never as environment
+          # variables (customer constraint): ConfigMap settings under
+          # /etc/cmc-agent/config and the assistant's token under
+          # /etc/cmc-agent/secrets. The GUI-editable runtime override lives on
+          # the data volume as config.override.json (same layout as the
+          # standalone cmc-agent chart, so both deployments behave identically).
+          image: {{ .Values.assistant.image.registry | default .Values.global.image.registry }}/{{ .Values.assistant.image.repository }}:{{ .Values.assistant.image.tag | default .Values.global.image.tag }}
+          imagePullPolicy: {{ .Values.assistant.image.imagePullPolicy | default .Values.global.image.imagePullPolicy }}
+          resources: {{ toYaml .Values.assistant.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: {{ .Values.assistant.port }}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: {{ .Values.assistant.port }}
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.assistant.port }}
+            periodSeconds: 20
+            failureThreshold: 3
+          ports:
+            - containerPort: {{ .Values.assistant.port }}
+              name: http
+              protocol: TCP
+          securityContext: {{- .Values.global.hardenedSecurityContext | toYaml | nindent 12 }}
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /data
+              name: operator-volume
+              subPathExpr: $(CLUSTER_NAME)/assistant/data
+            - mountPath: /tmp
+              name: tmp-folder
+            - name: assistant-config
+              mountPath: /etc/cmc-agent/config
+              readOnly: true
+            - name: assistant-auth
+              mountPath: /etc/cmc-agent/secrets/auth
+              readOnly: true
+            {{- if .Values.assistant.modelSecrets.name }}
+            - name: assistant-model-secrets
+              mountPath: /etc/cmc-agent/secrets/model
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp-folder
+          emptyDir: { }
+        - name: assistant-config
+          configMap:
+            name: mstr-cmc-assistant-config
+        - name: assistant-auth
+          secret:
+            secretName: {{ .Values.assistant.apiTokenSecret.name }}
+            defaultMode: 0440
+            items:
+              - key: CMC_API_BEARER_TOKEN
+                path: CMC_API_BEARER_TOKEN
+        {{- if .Values.assistant.modelSecrets.name }}
+        - name: assistant-model-secrets
+          secret:
+            secretName: {{ .Values.assistant.modelSecrets.name }}
+            optional: true
+            defaultMode: 0440
+        {{- end }}
+        - name: operator-volume
+          persistentVolumeClaim:
+            claimName: mstr-operator-persistent-storage
+{{- end }}

@@ -1,0 +1,34 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: internal-http-external-https
+spec:
+  podSelector:
+    matchLabels:
+      app: api-layer
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- if include "oidc.connected" . }}
+        - podSelector:
+            matchLabels:
+              app: apigateway # New UI: only the gateway may use the plain HTTP port
+        {{- else }}
+        - podSelector: {} # all pods in the namespace
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.apilayer.container.ports.http }}
+    - from: [] # all sources
+      ports:
+        - protocol: TCP
+          port: {{ .Values.apilayer.container.ports.https }}
+    {{- if .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+    # Consul: mesh callers reach this pod's Envoy sidecar on its public listener port 20000 (mTLS,
+    # checked by Consul intentions), not on the app ports above. Same sources as the HTTPS port.
+    - from: [] # all sources
+      ports:
+        - protocol: TCP
+          port: 20000
+    {{- end }}

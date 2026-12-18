@@ -1,0 +1,20 @@
+{{- if (.Values.oidc).enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mstr-apigateway-from-web-layer
+spec:
+  podSelector:
+    matchLabels:
+      app: apigateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: web-layer
+      ports:
+        - protocol: TCP
+          port: {{ .Values.gateway.port }}
+{{- end }}

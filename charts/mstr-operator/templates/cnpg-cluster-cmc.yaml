@@ -1,0 +1,112 @@
+{{- if and (.Values.oidc).enabled (eq .Values.authz.db.mode "managed") }}
+{{- include "oidc.validate" . }}
+{{- if not (.Capabilities.APIVersions.Has "postgresql.cnpg.io/v1") }}
+{{- fail "authz.db.mode=managed needs the CloudNativePG operator (CRD postgresql.cnpg.io/v1). Install it before this chart." }}
+{{- end }}
+{{- $m := .Values.authz.db.managed }}
+{{- $consul := .Capabilities.APIVersions.Has "consul.hashicorp.com/v1alpha1" }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $m.clusterName }}
+  labels:
+    app.kubernetes.io/name: cmc-authz-db
+spec:
+  instances: {{ $m.instances }}
+  enableSuperuserAccess: false
+  imageName: {{ $m.image.registry | default .Values.global.image.registry }}/{{ $m.image.repository }}:{{ include "authz.managed.imageTag" . }}
+  {{- if .Values.global.imagePullSecrets }}
+  imagePullSecrets:
+    {{- range .Values.global.imagePullSecrets }}
+    - name: {{ . }}
+    {{- end }}
+  {{- end }}
+  {{- if and (eq (include "common.isOpenshiftCluster" .) "true") .Values.openshift.operator.useSELinuxOptionTypeSPCT }}
+  securityContext:
+    seLinuxOptions:
+      type: spc_t
+  {{- end }}
+  {{- if eq (include "common.isOpenshiftServiceMesh" .) "true" }}
+  inheritedMetadata:
+    labels:
+      sidecar.istio.io/inject: "true"
+  {{- end }}
+  resources: {{- toYaml $m.resources | nindent 4 }}
+  storage:
+    size: {{ $m.storageSize }}
+    {{- with ($m.storageClassName | default .Values.global.storageClassName) }}
+    storageClass: {{ . }}
+    {{- end }}
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: {{ $m.podAntiAffinityType | default "preferred" }}
+    {{- if .Values.global.nodeSelector }}
+    nodeSelector: {{- toYaml .Values.global.nodeSelector | nindent 6 }}
+    {{- end }}
+    {{- if .Values.global.tolerations }}
+    tolerations: {{- toYaml .Values.global.tolerations | nindent 6 }}
+    {{- end }}
+  {{- with $m.backup }}
+  backup: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  postgresql:
+    parameters:
+      ssl_min_protocol_version: TLSv1.2
+  bootstrap:
+    initdb:
+      database: {{ $m.database }}
+      owner: cmc_user
+{{- if and (.Capabilities.APIVersions.Has "security.istio.io/v1beta1") (not $consul) }}
+---
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: {{ $m.clusterName }}-pg-peer-auth
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: {{ $m.clusterName }}
+  mtls:
+    mode: UNSET
+  portLevelMtls:
+    "8000":
+      mode: PERMISSIVE
+{{- end }}
+{{- if eq (include "common.isOpenshiftCluster" .) "true" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $m.clusterName }}-rolebinding-pg-cluster-openshift-scc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Values.openshift.operator.clusterRoleName | default "mstr-operator-scc-use-clusterrole" }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $m.clusterName }}
+    namespace: {{ .Release.Namespace }}
+{{- if eq (include "common.isOpenshiftServiceMesh" .) "true" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $m.clusterName }}-allow-cnpg-operator
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ $m.clusterName }}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $m.cnpgOperatorNamespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+      ports:
+        - protocol: TCP
+          port: 8000
+{{- end }}
+{{- end }}
+{{- end }}

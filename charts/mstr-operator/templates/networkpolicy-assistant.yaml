@@ -1,0 +1,24 @@
+{{- if .Values.customizations.assistantEnabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mstr-cmc-assistant
+  labels:
+    app.kubernetes.io/name: cmc-assistant
+    app: cmc-assistant
+spec:
+  podSelector:
+    matchLabels:
+      app: cmc-assistant
+  policyTypes:
+    - Ingress
+  ingress:
+    # Same namespace as every mstr-operator component: the web-layer gateway,
+    # the operator and the api-layer are all allowed to connect. policyTypes
+    # [Ingress] isolates the pods; only this rule opens traffic.
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.assistant.port }}
+{{- end }}
