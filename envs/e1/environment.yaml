@@ -27,7 +27,7 @@ spec:
   license: ""
   managedRedis: true
   managedSearchEngine: true
-  microstrategyVersion: "26.10"
+  microstrategyVersion: "26.11"
   multiWebappsConfigMapName: mstr-multi-webapps-configmap
   networkPolicies:
     dnsPort: 53
@@ -58,6 +58,9 @@ spec:
     restoreAnnotations:
       iam.gke.io/gcp-service-account: gcp-cmc-sa@con-cmc.iam.gserviceaccount.com
     serviceAccountName: e1-gs-sa
+  rollingUpdate:
+    rollingUpdate: false
+    rollingUpdateParams: {}
   serviceConfigOverrides:
   - name: mstrbak
     resources:
@@ -65,11 +68,12 @@ spec:
         memory: 10Gi
       requests:
         memory: 10Gi
-  - name: iserver	
-    resources:	
-      limits:	
-        memory: 50Gi	
-      requests:	
+  - name: iserver
+    resources:
+      limits:
         memory: 50Gi
+      requests:
+        memory: 50Gi
+  strategyLogCollectionEnabled: true
   volumePermissions:
     enabled: true
